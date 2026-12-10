@@ -178,6 +178,38 @@ describe('Motor de prescripción (e2e)', () => {
     await preview(['no-es-un-id']).expect(400);
   });
 
+  it('la vista previa acepta ajustes manuales', async () => {
+    const res = await api()
+      .post('/api/routines/preview')
+      .set(bearer(client.accessToken))
+      .send({
+        items: [
+          { exerciseId: ids.squat, override: { sets: 2, repsRange: [5, 5] } },
+          { exerciseId: ids.curl },
+        ],
+      })
+      .expect(200);
+    const body = res.body as Preview & {
+      exercises: { customized: boolean }[];
+    };
+    expect(body.exercises[0]).toMatchObject({
+      sets: 2,
+      repsRange: [5, 5],
+      customized: true,
+    });
+    expect(body.exercises[1]).toMatchObject({ customized: false });
+    await api()
+      .post('/api/routines/preview')
+      .set(bearer(client.accessToken))
+      .send({})
+      .expect(400);
+    await api()
+      .post('/api/routines/preview')
+      .set(bearer(client.accessToken))
+      .send({ items: [{ exerciseId: ids.squat }, { exerciseId: ids.squat }] })
+      .expect(400);
+  });
+
   describe('reglas', () => {
     it('solo el administrador las ve y las cambia', async () => {
       await api()

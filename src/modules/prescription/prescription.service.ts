@@ -16,7 +16,9 @@ import {
   ProfileInput,
 } from './prescription.engine';
 import {
+  PreviewRoutineDto,
   ProfileSnapshot,
+  RoutineItemDto,
   RoutinePreviewResponse,
   RulesResponse,
 } from './prescription.dto';
@@ -76,6 +78,52 @@ export class PrescriptionService {
   async resetRules(): Promise<RulesResponse> {
     await this.rulesModel.deleteOne({ _id: RULES_ID }).exec();
     return this.getRules();
+  }
+
+  /** Vista previa desde el cuerpo de la petición: `items` o `exerciseIds`. */
+  previewItems(
+    userId: string,
+    dto: PreviewRoutineDto,
+  ): Promise<RoutinePreviewResponse> {
+    const items: RoutineItemDto[] | undefined =
+      dto.items ?? dto.exerciseIds?.map((exerciseId) => ({ exerciseId }));
+    if (!items?.length) {
+      throw appError(
+        HttpStatus.BAD_REQUEST,
+        'VALIDATION_ERROR',
+        'Envía los ejercicios de la rutina',
+      );
+    }
+    const ids = items.map((i) => i.exerciseId);
+    if (new Set(ids).size !== ids.length) {
+      throw appError(
+        HttpStatus.BAD_REQUEST,
+        'DUPLICATE_EXERCISE',
+        'Un ejercicio aparece dos veces en la rutina',
+      );
+    }
+    for (const i of items) {
+      const r = i.override?.repsRange;
+      if (r && r[0] > r[1]) {
+        throw appError(
+          HttpStatus.BAD_REQUEST,
+          'VALIDATION_ERROR',
+          'En las repeticiones, el mínimo no puede ser mayor que el máximo',
+        );
+      }
+    }
+    return this.compute(
+      userId,
+      items.map((i) => ({
+        exerciseId: i.exerciseId,
+        override: i.override?.repsRange
+          ? {
+              ...i.override,
+              repsRange: [i.override.repsRange[0], i.override.repsRange[1]],
+            }
+          : (i.override as ExerciseOverride | undefined),
+      })),
+    );
   }
 
   /** Calcula la rutina sin guardarla. */

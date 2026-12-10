@@ -33,7 +33,7 @@ export class PrescriptionController {
     @CurrentUser() user: AuthUser,
     @Body() dto: PreviewRoutineDto,
   ): Promise<RoutinePreviewResponse> {
-    return this.prescription.preview(user.id, dto.exerciseIds);
+    return this.prescription.previewItems(user.id, dto);
   }
 
   /** Reglas vigentes del motor */

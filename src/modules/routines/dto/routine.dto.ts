@@ -5,7 +5,6 @@ import {
   ArrayMinSize,
   IsArray,
   IsInt,
-  IsMongoId,
   IsNotEmpty,
   IsOptional,
   IsString,
@@ -15,52 +14,18 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { ExerciseSummaryDto } from '../../exercises/dto/exercise.dto';
+import {
+  RoutineItemDto,
+  RoutineOverrideDto,
+} from '../../prescription/prescription.dto';
 import type { ProfileSnapshot } from '../../prescription/prescription.dto';
+
+export { RoutineItemDto, RoutineOverrideDto };
 
 const trim = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
 
 export const MAX_ROUTINES = 10;
-
-export class RoutineOverrideDto {
-  @IsOptional()
-  @IsInt()
-  @Min(1)
-  @Max(10)
-  sets?: number;
-
-  /** [mínimo, máximo] */
-  @IsOptional()
-  @IsArray()
-  @ArrayMinSize(2)
-  @ArrayMaxSize(2)
-  @IsInt({ each: true })
-  @Min(1, { each: true })
-  @Max(50, { each: true })
-  repsRange?: number[];
-
-  @IsOptional()
-  @IsInt()
-  @Min(5)
-  @Max(7200)
-  durationSec?: number;
-
-  @IsOptional()
-  @IsInt()
-  @Min(0)
-  @Max(600)
-  restSec?: number;
-}
-
-export class RoutineItemDto {
-  @IsMongoId()
-  exerciseId: string;
-
-  @IsOptional()
-  @ValidateNested()
-  @Type(() => RoutineOverrideDto)
-  override?: RoutineOverrideDto;
-}
 
 export class CreateRoutineDto {
   @Transform(trim)
