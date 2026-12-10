@@ -18,6 +18,7 @@ import { PaymentsModule } from './modules/payments/payments.module';
 import { PlansModule } from './modules/plans/plans.module';
 import { PrescriptionModule } from './modules/prescription/prescription.module';
 import { RoutinesModule } from './modules/routines/routines.module';
+import { WorkoutsModule } from './modules/workouts/workouts.module';
 import { UsersModule } from './modules/users/users.module';
 
 @Module({
@@ -54,6 +55,7 @@ import { UsersModule } from './modules/users/users.module';
     MediaModule,
     PrescriptionModule,
     RoutinesModule,
+    WorkoutsModule,
   ],
   controllers: [HealthController],
   providers: [
