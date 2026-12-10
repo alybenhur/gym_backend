@@ -1,0 +1,15 @@
+# dependencias y compilados
+node_modules/
+dist/
+coverage/
+
+# variables de entorno (nunca subir secretos)
+.env
+.env.*
+!.env.example
+
+# logs y sistema
+*.log
+.DS_Store
+.vscode/
+.idea/
