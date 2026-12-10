@@ -233,6 +233,17 @@ export class ExercisesService {
     };
   }
 
+  /** Resúmenes (con animación) de varios ejercicios, activos o no. */
+  async summariesByIds(
+    ids: string[],
+  ): Promise<Map<string, ExerciseSummaryDto>> {
+    const rows = (await this.exercises
+      .find({ _id: { $in: ids } })
+      .populate(['primaryMuscles', 'secondaryMuscles'])
+      .exec()) as unknown as Populated[];
+    return new Map(rows.map((r) => [r._id.toString(), this.toSummary(r)]));
+  }
+
   private findMuscle(idOrSlug: string) {
     return OBJECT_ID.test(idOrSlug)
       ? this.muscles.findById(new Types.ObjectId(idOrSlug)).exec()

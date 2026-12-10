@@ -167,6 +167,47 @@ describe('Autenticación y usuarios (e2e)', () => {
       });
     });
 
+    it('el perfil queda completo cuando tiene todos los datos del motor', async () => {
+      const me = await api()
+        .get('/api/users/me')
+        .set(bearer(session.accessToken))
+        .expect(200);
+      expect(me.body).toMatchObject({ profileComplete: false });
+
+      const res = await api()
+        .patch('/api/users/me/profile')
+        .set(bearer(session.accessToken))
+        .send({
+          birthDate: '1995-06-15',
+          sex: 'F',
+          weightKg: 62.5,
+          heightCm: 165,
+          level: 'BEGINNER',
+          goal: 'HYPERTROPHY',
+          injuries: [],
+          daysPerWeek: 3,
+          minutesPerSession: 60,
+        })
+        .expect(200);
+      expect(res.body).toMatchObject({ profileComplete: true });
+    });
+
+    it('PATCH /api/users/me/profile rechaza edades fuera de rango', async () => {
+      const year = new Date().getUTCFullYear();
+      for (const birthDate of [
+        `${year - 5}-01-01`,
+        '1900-01-01',
+        `${year + 1}-01-01`,
+      ]) {
+        const res = await api()
+          .patch('/api/users/me/profile')
+          .set(bearer(session.accessToken))
+          .send({ birthDate })
+          .expect(400);
+        expect(res.body).toMatchObject({ code: 'INVALID_BIRTH_DATE' });
+      }
+    });
+
     it('PATCH /api/users/me/profile valida los valores', async () => {
       const res = await api()
         .patch('/api/users/me/profile')

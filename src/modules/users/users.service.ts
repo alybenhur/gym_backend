@@ -17,6 +17,28 @@ const MAX_SESSIONS = 5;
 
 const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
+/** Edad permitida para entrenar con la app (los menores de 14 van con su entrenador). */
+export const MIN_AGE = 14;
+export const MAX_AGE = 100;
+
+function assertReasonableAge(birthDate: string): void {
+  const birth = new Date(`${birthDate}T12:00:00Z`);
+  const now = new Date();
+  let age = now.getUTCFullYear() - birth.getUTCFullYear();
+  const beforeBirthday =
+    now.getUTCMonth() < birth.getUTCMonth() ||
+    (now.getUTCMonth() === birth.getUTCMonth() &&
+      now.getUTCDate() < birth.getUTCDate());
+  if (beforeBirthday) age--;
+  if (Number.isNaN(age) || age < MIN_AGE || age > MAX_AGE) {
+    throw appError(
+      HttpStatus.BAD_REQUEST,
+      'INVALID_BIRTH_DATE',
+      `La edad debe estar entre ${MIN_AGE} y ${MAX_AGE} años`,
+    );
+  }
+}
+
 @Injectable()
 export class UsersService {
   constructor(
@@ -141,6 +163,7 @@ export class UsersService {
     id: string,
     dto: UpdateProfileDto,
   ): Promise<UserDocument> {
+    if (dto.birthDate !== undefined) assertReasonableAge(dto.birthDate);
     const set: Record<string, unknown> = {};
     for (const [key, value] of Object.entries(dto)) {
       if (value !== undefined) set[`profile.${key}`] = value;

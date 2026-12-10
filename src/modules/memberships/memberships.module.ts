@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { UsersModule } from '../users/users.module';
+import { ActiveMembershipGuard } from './active-membership.guard';
 import { MembershipsService } from './memberships.service';
 import { EntryPack, EntryPackSchema } from './schemas/entry-pack.schema';
 
@@ -11,7 +12,7 @@ import { EntryPack, EntryPackSchema } from './schemas/entry-pack.schema';
       { name: EntryPack.name, schema: EntryPackSchema },
     ]),
   ],
-  providers: [MembershipsService],
-  exports: [MembershipsService],
+  providers: [MembershipsService, ActiveMembershipGuard],
+  exports: [MembershipsService, ActiveMembershipGuard],
 })
 export class MembershipsModule {}
