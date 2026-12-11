@@ -35,6 +35,22 @@ export class TimeService {
     return dayjs(at).tz(this.timezone).startOf('day').toDate();
   }
 
+  /** Lunes 00:00 hora del gimnasio de la semana de `at`. */
+  startOfWeek(at: Date = new Date()): Date {
+    const d = dayjs(at).tz(this.timezone).startOf('day');
+    return d.subtract((d.day() + 6) % 7, 'day').toDate();
+  }
+
+  /** Día 1 a las 00:00 hora del gimnasio del mes de `at`. */
+  startOfMonth(at: Date = new Date()): Date {
+    return dayjs(at).tz(this.timezone).startOf('month').toDate();
+  }
+
+  /** Suma días en la zona del gimnasio (respeta cambios de horario). */
+  addDays(at: Date, days: number): Date {
+    return dayjs(at).tz(this.timezone).add(days, 'day').toDate();
+  }
+
   /**
    * Fin de un periodo de `months` meses calendario que empieza el día `from`:
    * 15 ene → 14 feb. Si el día de inicio no existe en el mes final,

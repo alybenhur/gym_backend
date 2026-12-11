@@ -2,12 +2,15 @@ import { HttpStatus, Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { appError } from '../../common/errors';
+import { TimeService } from '../../common/time.service';
+import { UsersService } from '../users/users.service';
 import { ExercisesService } from '../exercises/exercises.service';
 import { Routine, RoutineDocument } from '../routines/schemas/routine.schema';
 import {
   CreateWorkoutDto,
   ListWorkoutsQueryDto,
   WorkoutResponseDto,
+  WorkoutStatsDto,
 } from './dto/workout.dto';
 import { Workout, WorkoutDocument } from './schemas/workout.schema';
 
@@ -22,6 +25,8 @@ export class WorkoutsService {
     @InjectModel(Routine.name)
     private readonly routines: Model<RoutineDocument>,
     private readonly exercises: ExercisesService,
+    private readonly users: UsersService,
+    private readonly time: TimeService,
   ) {}
 
   async create(
@@ -100,11 +105,79 @@ export class WorkoutsService {
         ...(query.routineId
           ? { routineId: new Types.ObjectId(query.routineId) }
           : {}),
+        ...(query.before
+          ? { finishedAt: { $lt: new Date(query.before) } }
+          : {}),
       })
       .sort({ finishedAt: -1 })
       .limit(query.limit)
       .exec();
     return rows.map(toResponse);
+  }
+
+  /** Resumen por semanas (hora del gimnasio), del mes y total. */
+  async stats(
+    userId: string,
+    weeks: number,
+    now = new Date(),
+  ): Promise<WorkoutStatsDto> {
+    const uid = new Types.ObjectId(userId);
+    const thisWeekStart = this.time.startOfWeek(now);
+    const starts = Array.from({ length: weeks }, (_, i) =>
+      this.time.addDays(thisWeekStart, -7 * (weeks - 1 - i)),
+    );
+    const monthStart = this.time.startOfMonth(now);
+    const from = starts[0] < monthStart ? starts[0] : monthStart;
+
+    const [recent, totals, user] = await Promise.all([
+      this.workouts
+        .find({ userId: uid, finishedAt: { $gte: from } })
+        .select({ finishedAt: 1, durationMin: 1, completedSets: 1 })
+        .lean()
+        .exec(),
+      this.workouts
+        .aggregate<{ sessions: number; minutes: number }>([
+          { $match: { userId: uid } },
+          {
+            $group: {
+              _id: null,
+              sessions: { $sum: 1 },
+              minutes: { $sum: '$durationMin' },
+            },
+          },
+        ])
+        .exec(),
+      this.users.findById(userId),
+    ]);
+
+    const weekStats = starts.map((start, i) => {
+      const end = i + 1 < starts.length ? starts[i + 1] : null;
+      const inWeek = recent.filter(
+        (w) => w.finishedAt >= start && (!end || w.finishedAt < end),
+      );
+      return {
+        start: this.time.dateKey(start),
+        sessions: inWeek.length,
+        minutes: inWeek.reduce((m, w) => m + w.durationMin, 0),
+      };
+    });
+    const month = recent.filter((w) => w.finishedAt >= monthStart);
+    return {
+      weeks: weekStats,
+      thisWeek: {
+        sessions: weekStats[weekStats.length - 1].sessions,
+        goal: user?.profile?.daysPerWeek ?? null,
+      },
+      thisMonth: {
+        sessions: month.length,
+        minutes: month.reduce((m, w) => m + w.durationMin, 0),
+        completedSets: month.reduce((m, w) => m + w.completedSets, 0),
+      },
+      total: {
+        sessions: totals[0]?.sessions ?? 0,
+        minutes: totals[0]?.minutes ?? 0,
+      },
+    };
   }
 
   /** Último entrenamiento de una rutina (para precargar pesos y repeticiones). */

@@ -8,7 +8,9 @@ import {
   LastWorkoutQueryDto,
   LastWorkoutResponseDto,
   ListWorkoutsQueryDto,
+  StatsQueryDto,
   WorkoutResponseDto,
+  WorkoutStatsDto,
 } from './dto/workout.dto';
 import { WorkoutsService } from './workouts.service';
 
@@ -36,6 +38,15 @@ export class WorkoutsController {
     @Query() query: ListWorkoutsQueryDto,
   ): Promise<WorkoutResponseDto[]> {
     return this.workouts.list(user.id, query);
+  }
+
+  /** Sesiones y minutos por semana, del mes y totales */
+  @Get('stats')
+  stats(
+    @CurrentUser() user: AuthUser,
+    @Query() query: StatsQueryDto,
+  ): Promise<WorkoutStatsDto> {
+    return this.workouts.stats(user.id, query.weeks);
   }
 
   /** Último entrenamiento de una rutina */

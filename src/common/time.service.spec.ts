@@ -49,4 +49,26 @@ describe('TimeService (America/Bogota, UTC-5)', () => {
       '2026-12-14T04:59:59.999Z',
     );
   });
+
+  describe('semana y mes', () => {
+    it('la semana empieza el lunes a medianoche de Bogotá', () => {
+      // Domingo 13 dic 2026, 23:30 en Bogotá = lunes 14 dic 04:30 UTC.
+      const sunday = new Date('2026-12-14T04:30:00Z');
+      expect(time.startOfWeek(sunday).toISOString()).toBe(
+        '2026-12-07T05:00:00.000Z',
+      );
+      // Lunes 14 dic 00:00 en Bogotá: ya es la semana nueva.
+      const monday = new Date('2026-12-14T05:00:00Z');
+      expect(time.startOfWeek(monday).toISOString()).toBe(
+        '2026-12-14T05:00:00.000Z',
+      );
+    });
+
+    it('el mes empieza el día 1 a medianoche de Bogotá', () => {
+      // 1 ene 2027 02:00 UTC todavía es 31 dic en Bogotá.
+      expect(
+        time.startOfMonth(new Date('2027-01-01T02:00:00Z')).toISOString(),
+      ).toBe('2026-12-01T05:00:00.000Z');
+    });
+  });
 });

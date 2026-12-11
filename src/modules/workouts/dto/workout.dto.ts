@@ -96,6 +96,39 @@ export class ListWorkoutsQueryDto {
   @IsOptional()
   @IsMongoId()
   routineId?: string;
+
+  /** Para la siguiente página: sesiones terminadas antes de esta fecha */
+  @IsOptional()
+  @IsDateString()
+  before?: string;
+}
+
+export class StatsQueryDto {
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(26)
+  weeks: number = 8;
+}
+
+export class WeekStatDto {
+  /** Lunes de la semana (AAAA-MM-DD, hora del gimnasio) */
+  start: string;
+  sessions: number;
+  minutes: number;
+}
+
+export class WorkoutStatsDto {
+  /** De la más antigua a la actual */
+  weeks: WeekStatDto[];
+  thisWeek: {
+    sessions: number;
+    /** Días por semana del perfil (null si no lo ha llenado) */
+    goal: number | null;
+  };
+  thisMonth: { sessions: number; minutes: number; completedSets: number };
+  total: { sessions: number; minutes: number };
 }
 
 export class LastWorkoutQueryDto {

@@ -248,4 +248,69 @@ describe('Entrenamientos (e2e)', () => {
     // Sin rutina también se puede registrar (entrenamiento libre).
     await post(session({ routineId: undefined })).expect(201);
   });
+
+  it('estadísticas por semana, del mes y totales', async () => {
+    // Una sesión de hace 15 días (otra semana).
+    await api()
+      .post('/api/workouts')
+      .set(bearer(ana.accessToken))
+      .send(
+        session({
+          startedAt: minutesAgo(15 * 24 * 60 + 40),
+          finishedAt: minutesAgo(15 * 24 * 60),
+        }),
+      )
+      .expect(201);
+    const res = await api()
+      .get('/api/workouts/stats?weeks=4')
+      .set(bearer(ana.accessToken))
+      .expect(200);
+    const stats = res.body as {
+      weeks: { start: string; sessions: number; minutes: number }[];
+      thisWeek: { sessions: number; goal: number | null };
+      thisMonth: { sessions: number };
+      total: { sessions: number; minutes: number };
+    };
+    expect(stats.weeks).toHaveLength(4);
+    expect(stats.weeks.every((w) => /^\d{4}-\d{2}-\d{2}$/.test(w.start))).toBe(
+      true,
+    );
+    // Cada semana empieza 7 días después de la anterior.
+    const days = stats.weeks.map((w) => Date.parse(w.start) / 86_400_000);
+    expect(days.slice(1).map((d, i) => d - days[i])).toEqual([7, 7, 7]);
+    expect(stats.weeks.reduce((n, w) => n + w.sessions, 0)).toBe(4);
+    expect(stats.total).toMatchObject({ sessions: 4 });
+    expect(stats.total.minutes).toBe(
+      stats.weeks.reduce((n, w) => n + w.minutes, 0),
+    );
+    expect(stats.thisWeek.goal).toBe(3);
+
+    const empty = await api()
+      .get('/api/workouts/stats')
+      .set(bearer(beto.accessToken))
+      .expect(200);
+    expect(empty.body).toMatchObject({
+      thisWeek: { sessions: 0, goal: null },
+      total: { sessions: 0, minutes: 0 },
+    });
+    expect((empty.body as { weeks: unknown[] }).weeks).toHaveLength(8);
+  });
+
+  it('pagina el historial con before', async () => {
+    const page1 = (
+      await api()
+        .get('/api/workouts?limit=2')
+        .set(bearer(ana.accessToken))
+        .expect(200)
+    ).body as (Workout & { finishedAt: string })[];
+    expect(page1).toHaveLength(2);
+    const page2 = (
+      await api()
+        .get(`/api/workouts?limit=10&before=${page1[1].finishedAt}`)
+        .set(bearer(ana.accessToken))
+        .expect(200)
+    ).body as Workout[];
+    expect(page2).toHaveLength(2);
+    expect(page2.map((w) => w.id)).not.toContain(page1[0].id);
+  });
 });
