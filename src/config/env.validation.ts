@@ -5,6 +5,8 @@ export const envValidationSchema = Joi.object({
     .valid('development', 'production', 'test')
     .default('development'),
   PORT: Joi.number().port().default(3000),
+  /** En producción, 127.0.0.1: solo nginx llega al backend. */
+  HOST: Joi.string().default('0.0.0.0'),
   MONGODB_URI: Joi.string()
     .uri({ scheme: ['mongodb', 'mongodb+srv'] })
     .required(),

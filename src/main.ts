@@ -22,6 +22,9 @@ async function bootstrap() {
     SwaggerModule.setup('docs', app, document);
   }
 
-  await app.listen(config.get<number>('PORT', 3000));
+  await app.listen(
+    config.get<number>('PORT', 3000),
+    config.get<string>('HOST', '0.0.0.0'),
+  );
 }
 void bootstrap();
