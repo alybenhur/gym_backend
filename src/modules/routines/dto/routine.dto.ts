@@ -1,4 +1,3 @@
-import { PartialType } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
@@ -13,6 +12,8 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
+import { ApiProperty, PartialType } from '@nestjs/swagger';
+import { MuscleGroup } from '../../../common/enums';
 import { ExerciseSummaryDto } from '../../exercises/dto/exercise.dto';
 import {
   RoutineItemDto,
@@ -92,6 +93,9 @@ export class RoutineSummaryDto {
   fitsTime: boolean;
   /** Miniaturas de los primeros ejercicios con animación */
   thumbnails: string[];
+  /** Grupos musculares de la rutina, en el orden en que aparecen */
+  @ApiProperty({ enum: MuscleGroup, isArray: true })
+  muscleGroups: MuscleGroup[];
   updatedAt?: Date;
 }
 

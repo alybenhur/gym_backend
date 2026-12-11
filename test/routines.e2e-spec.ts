@@ -178,6 +178,7 @@ describe('Rutinas (e2e)', () => {
         name: 'Pecho',
         exerciseCount: 3,
         daysOfWeek: [1, 3, 5],
+        muscleGroups: ['CHEST'],
       }),
     ]);
     const others = await api()

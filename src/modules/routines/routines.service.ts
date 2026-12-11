@@ -1,6 +1,7 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
+import { MuscleGroup } from '../../common/enums';
 import { appError } from '../../common/errors';
 import { ExercisesService } from '../exercises/exercises.service';
 import type { ExercisePrescription } from '../prescription/prescription.engine';
@@ -53,6 +54,13 @@ export class RoutinesService {
         )
         .filter((u): u is string => !!u)
         .slice(0, 3),
+      muscleGroups: [
+        ...new Set(
+          r.items
+            .map((i) => summaries.get(i.exerciseId.toString())?.muscleGroup)
+            .filter((g): g is MuscleGroup => !!g),
+        ),
+      ],
       updatedAt: r.updatedAt,
     }));
   }
