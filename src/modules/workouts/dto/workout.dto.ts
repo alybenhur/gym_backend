@@ -54,6 +54,43 @@ export class WorkoutEntryDto {
   sets: WorkoutSetDto[];
 }
 
+export class StrengthQueryDto {
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(4)
+  @Max(52)
+  weeks: number = 12;
+}
+
+export class StrengthPointDto {
+  /** Lunes de la semana, AAAA-MM-DD (hora del gimnasio) */
+  week: string;
+  /** Mejor 1RM estimado de la semana, en kg */
+  e1rmKg: number;
+  /** La serie que dio ese valor */
+  weightKg: number;
+  reps: number;
+}
+
+export class ExerciseStrengthDto {
+  exerciseId: string;
+  name: string;
+  thumbnailUrl?: string;
+  /** Sesiones en el periodo con alguna serie válida */
+  sessions: number;
+  points: StrengthPointDto[];
+  /** Cambio entre la primera y la última semana con datos, en % */
+  changePct: number | null;
+}
+
+export class StrengthResponseDto {
+  from: string;
+  /** Repeticiones máximas que se usan para estimar (más allá pierde precisión) */
+  maxReps: number;
+  exercises: ExerciseStrengthDto[];
+}
+
 export class CreateWorkoutDto {
   @IsOptional()
   @IsMongoId()

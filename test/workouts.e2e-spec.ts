@@ -313,4 +313,76 @@ describe('Entrenamientos (e2e)', () => {
     expect(page2).toHaveLength(2);
     expect(page2.map((w) => w.id)).not.toContain(page1[0].id);
   });
+
+  it('fuerza estimada por ejercicio y semana', async () => {
+    // Una sesión más fuerte esta semana; la serie de 12 no cuenta para el 1RM.
+    await api()
+      .post('/api/workouts')
+      .set(bearer(ana.accessToken))
+      .send(
+        session({
+          startedAt: minutesAgo(45),
+          finishedAt: minutesAgo(1),
+          entries: [
+            {
+              exerciseId: bench,
+              sets: [
+                { reps: 6, weightKg: 50, done: true },
+                { reps: 12, weightKg: 60, done: true },
+                { reps: 3, weightKg: 70, done: false },
+              ],
+            },
+          ],
+        }),
+      )
+      .expect(201);
+    const res = await api()
+      .get('/api/workouts/strength?weeks=8')
+      .set(bearer(ana.accessToken))
+      .expect(200);
+    const body = res.body as {
+      maxReps: number;
+      exercises: {
+        exerciseId: string;
+        name: string;
+        sessions: number;
+        changePct: number | null;
+        points: {
+          week: string;
+          e1rmKg: number;
+          weightKg: number;
+          reps: number;
+        }[];
+      }[];
+    };
+    expect(body.maxReps).toBe(10);
+    // La plancha va por tiempo y sin peso: no aparece.
+    expect(body.exercises.map((e) => e.name)).toEqual(['Press de banca']);
+    const benchStrength = body.exercises[0];
+    expect(benchStrength.sessions).toBe(5);
+    expect(benchStrength.points).toHaveLength(2);
+    // 10 × 40 kg → 53,3 (Epley), redondeado a medio kilo.
+    expect(benchStrength.points[0]).toMatchObject({
+      e1rmKg: 53.5,
+      weightKg: 40,
+      reps: 10,
+    });
+    // 6 × 50 kg → 60 kg.
+    expect(benchStrength.points[1]).toMatchObject({
+      e1rmKg: 60,
+      weightKg: 50,
+      reps: 6,
+    });
+    expect(benchStrength.changePct).toBe(12.1);
+
+    const empty = await api()
+      .get('/api/workouts/strength')
+      .set(bearer(beto.accessToken))
+      .expect(200);
+    expect(empty.body).toMatchObject({ exercises: [] });
+    await api()
+      .get('/api/workouts/strength?weeks=2')
+      .set(bearer(ana.accessToken))
+      .expect(400);
+  });
 });

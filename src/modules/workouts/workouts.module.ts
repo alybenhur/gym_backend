@@ -21,5 +21,6 @@ import { WorkoutsService } from './workouts.service';
   ],
   controllers: [WorkoutsController],
   providers: [WorkoutsService],
+  exports: [WorkoutsService],
 })
 export class WorkoutsModule {}

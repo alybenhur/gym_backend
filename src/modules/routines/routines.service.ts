@@ -125,6 +125,40 @@ export class RoutinesService {
     return this.toDetail(doc);
   }
 
+  /**
+   * Ajusta un ejercicio de la rutina: fija sus series o lo cambia por otro.
+   * La prescripción se recalcula con el perfil y las reglas actuales.
+   */
+  async adjustItem(
+    userId: string,
+    id: string,
+    exerciseId: string,
+    change: { sets?: number; replaceWith?: string },
+  ): Promise<RoutineDetailDto> {
+    const doc = await this.findOwn(userId, id);
+    const items: RoutineItemDto[] = doc.items.map((i) => ({
+      exerciseId: i.exerciseId.toString(),
+      override: plainOverride(i.override),
+    }));
+    const item = items.find((i) => i.exerciseId === exerciseId);
+    if (!item) {
+      throw appError(
+        HttpStatus.CONFLICT,
+        'ROUTINE_CHANGED',
+        'La rutina ya no tiene ese ejercicio',
+      );
+    }
+    if (change.replaceWith) {
+      item.exerciseId = change.replaceWith;
+      item.override = undefined;
+    }
+    if (change.sets) item.override = { ...item.override, sets: change.sets };
+    const result = await this.calculate(userId, items);
+    doc.set(this.fromResult(items, result));
+    await doc.save();
+    return this.toDetail(doc);
+  }
+
   async remove(userId: string, id: string): Promise<void> {
     await this.findOwn(userId, id);
     await this.routines.deleteOne({ _id: id }).exec();

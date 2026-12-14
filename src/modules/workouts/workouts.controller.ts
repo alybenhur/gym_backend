@@ -9,6 +9,8 @@ import {
   LastWorkoutResponseDto,
   ListWorkoutsQueryDto,
   StatsQueryDto,
+  StrengthQueryDto,
+  StrengthResponseDto,
   WorkoutResponseDto,
   WorkoutStatsDto,
 } from './dto/workout.dto';
@@ -47,6 +49,15 @@ export class WorkoutsController {
     @Query() query: StatsQueryDto,
   ): Promise<WorkoutStatsDto> {
     return this.workouts.stats(user.id, query.weeks);
+  }
+
+  /** Fuerza estimada (1RM) por ejercicio y semana */
+  @Get('strength')
+  strength(
+    @CurrentUser() user: AuthUser,
+    @Query() query: StrengthQueryDto,
+  ): Promise<StrengthResponseDto> {
+    return this.workouts.strength(user.id, query.weeks);
   }
 
   /** Último entrenamiento de una rutina */

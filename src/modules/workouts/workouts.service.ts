@@ -9,13 +9,26 @@ import { Routine, RoutineDocument } from '../routines/schemas/routine.schema';
 import {
   CreateWorkoutDto,
   ListWorkoutsQueryDto,
+  StrengthResponseDto,
   WorkoutResponseDto,
   WorkoutStatsDto,
+  ExerciseStrengthDto,
 } from './dto/workout.dto';
 import { Workout, WorkoutDocument } from './schemas/workout.schema';
 
 /** Duración máxima creíble de una sesión. */
 const MAX_SESSION_MIN = 6 * 60;
+
+/**
+ * Repeticiones máximas para estimar el 1RM: las fórmulas pierden precisión
+ * con series más largas.
+ */
+export const E1RM_MAX_REPS = 10;
+
+/** 1RM estimado con la fórmula de Epley; con 1 repetición es el peso mismo. */
+export function estimate1rm(weightKg: number, reps: number): number {
+  return reps === 1 ? weightKg : weightKg * (1 + reps / 30);
+}
 
 @Injectable()
 export class WorkoutsService {
@@ -178,6 +191,108 @@ export class WorkoutsService {
         minutes: totals[0]?.minutes ?? 0,
       },
     };
+  }
+
+  /**
+   * Fuerza estimada por ejercicio: el mejor 1RM estimado de cada semana, a
+   * partir de las series hechas con peso y hasta 10 repeticiones.
+   */
+  async strength(
+    userId: string,
+    weeks: number,
+    now = new Date(),
+  ): Promise<StrengthResponseDto> {
+    const from = this.time.addDays(
+      this.time.startOfWeek(now),
+      -7 * (weeks - 1),
+    );
+    const exercises = await this.strengthBetween(userId, from);
+    return { from: this.time.dateKey(from), maxReps: E1RM_MAX_REPS, exercises };
+  }
+
+  /**
+   * Mejor 1RM estimado por semana de cada ejercicio entre dos fechas.
+   * Si se pasan ejercicios, solo cuenta esos.
+   */
+  async strengthBetween(
+    userId: string,
+    from: Date,
+    to?: Date,
+    exerciseIds?: string[],
+  ): Promise<ExerciseStrengthDto[]> {
+    const rows = await this.workouts
+      .find({
+        userId: new Types.ObjectId(userId),
+        finishedAt: to ? { $gte: from, $lte: to } : { $gte: from },
+      })
+      .select({ finishedAt: 1, entries: 1 })
+      .sort({ finishedAt: 1 })
+      .lean()
+      .exec();
+
+    type Best = { e1rmKg: number; weightKg: number; reps: number };
+    const byExercise = new Map<
+      string,
+      { name: string; sessions: number; weeks: Map<string, Best> }
+    >();
+    for (const w of rows) {
+      const week = this.time.dateKey(this.time.startOfWeek(w.finishedAt));
+      for (const e of w.entries) {
+        if (exerciseIds && !exerciseIds.includes(e.exerciseId.toString())) {
+          continue;
+        }
+        let best: Best | null = null;
+        for (const s of e.sets) {
+          const reps = s.reps ?? 0;
+          const kg = s.weightKg ?? 0;
+          if (!s.done || kg <= 0 || reps < 1 || reps > E1RM_MAX_REPS) continue;
+          const e1rmKg = estimate1rm(kg, reps);
+          if (!best || e1rmKg > best.e1rmKg)
+            best = { e1rmKg, weightKg: kg, reps };
+        }
+        if (!best) continue;
+        const id = e.exerciseId.toString();
+        const item = byExercise.get(id) ?? {
+          name: e.exerciseName,
+          sessions: 0,
+          weeks: new Map<string, Best>(),
+        };
+        item.sessions += 1;
+        const prev = item.weeks.get(week);
+        if (!prev || best.e1rmKg > prev.e1rmKg) item.weeks.set(week, best);
+        byExercise.set(id, item);
+      }
+    }
+
+    const summaries = await this.exercises.summariesByIds([
+      ...byExercise.keys(),
+    ]);
+    return [...byExercise.entries()]
+      .map(([exerciseId, item]) => {
+        const points = [...item.weeks.entries()]
+          .sort(([a], [b]) => a.localeCompare(b))
+          .map(([week, b]) => ({
+            week,
+            e1rmKg: Math.round(b.e1rmKg * 2) / 2,
+            weightKg: b.weightKg,
+            reps: b.reps,
+          }));
+        const first = points[0].e1rmKg;
+        const last = points[points.length - 1].e1rmKg;
+        const summary = summaries.get(exerciseId);
+        return {
+          exerciseId,
+          name: summary?.name ?? item.name,
+          thumbnailUrl: summary?.animation?.thumbnailUrl,
+          sessions: item.sessions,
+          points,
+          changePct:
+            points.length >= 2
+              ? Math.round(((last - first) / first) * 1000) / 10
+              : null,
+        };
+      })
+      .sort((a, b) => b.sessions - a.sessions || a.name.localeCompare(b.name));
   }
 
   /** Último entrenamiento de una rutina (para precargar pesos y repeticiones). */

@@ -12,6 +12,8 @@ import { TimeModule } from './common/time.service';
 import { AuthModule } from './modules/auth/auth.module';
 import { CheckInsModule } from './modules/check-ins/check-ins.module';
 import { ExercisesModule } from './modules/exercises/exercises.module';
+import { CyclesModule } from './modules/cycles/cycles.module';
+import { MeasurementsModule } from './modules/measurements/measurements.module';
 import { MediaModule } from './modules/media/media.module';
 import { MembershipsModule } from './modules/memberships/memberships.module';
 import { PaymentsModule } from './modules/payments/payments.module';
@@ -56,6 +58,8 @@ import { UsersModule } from './modules/users/users.module';
     PrescriptionModule,
     RoutinesModule,
     WorkoutsModule,
+    MeasurementsModule,
+    CyclesModule,
   ],
   controllers: [HealthController],
   providers: [
